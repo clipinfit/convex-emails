@@ -4,11 +4,11 @@ import "./global.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://convex-emails.vercel.app"),
   title: {
-    default: "convex-emails · Email delivery. On your terms.",
+    default: "convex-emails · Transactional email for Convex",
     template: "%s · convex-emails",
   },
   description:
-    "Persistent email delivery for Convex. Plunk, Resend, Postmark, and Mailgun adapters, automatic scheduling, provider-aware retries, and recipient restrictions.",
+    "Queue email in the same Convex mutation as your app data. Prevent duplicate jobs, track delivery, and keep recipient blocks across providers.",
 };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

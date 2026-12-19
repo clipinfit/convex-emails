@@ -1,0 +1,141 @@
+---
+title: Build a custom adapter
+description: Connect another email API to the Convex queue. Keep the same scheduling, duplicate checks, delivery records, and recipient blocks.
+---
+
+An adapter does two jobs. It sends one message and tells the worker what happened. It also verifies incoming webhooks and translates them into events the queue understands.
+
+You can ship an adapter in your own Convex app without changing the component. If you want a built-in integration, [request a provider on GitHub](https://github.com/clipinfit/convex-emails/issues/new?title=Provider%20request%3A%20). Include public links to the sending API, retry rules, and webhook format. Leave out credentials and recipient data.
+
+## Start with the provider contract
+
+Check how the provider reports acceptance, whether a repeated request can return the original message ID, and how to authenticate a callback. Set a stable `route` for one account. Changing that account requires a new route.
+
+The example below uses a fictional HTTPS gateway. It accepts the package’s [message fields](/docs/api#sendemail) as JSON. It returns a unique `id` on acceptance. It guarantees that HTTP 429 and 422 mean the message was never accepted. It has no replay protection. Replace the endpoint, request mapping, and response rules with your provider’s documented behavior.
+
+## Map the send result
+
+Create `convex/gateway.ts`. The `Adapter` type checks the returned outcomes. This example takes a webhook verifier as a required argument so you must supply one when you configure the worker.
+
+```ts
+import type { Adapter } from "@clipin/convex-emails";
+
+export function gateway(verifyWebhook: Adapter["verifyWebhook"]): Adapter {
+  return {
+    name: "gateway",
+    route: "gateway-primary",
+    capabilities: { text: true },
+    retryWindowMs: 60 * 60 * 1000,
+    webhookSuccessStatus: 200,
+    verifyWebhook,
+    async send(message) {
+      const token = process.env.GATEWAY_API_KEY;
+      if (!token) return { kind: "failed", error: "Missing gateway key" };
+      try {
+        const response = await fetch("https://gateway.example.com/send", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(message),
+          redirect: "error",
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (response.status === 429) {
+          return { kind: "retry", delayMs: 60_000, ambiguous: false };
+        }
+        if (response.status === 422) {
+          return { kind: "failed", error: "Gateway rejected the message" };
+        }
+        if (response.ok) {
+          const data: unknown = await response.json();
+          if (data && typeof data === "object" && "id" in data &&
+              typeof data.id === "string" && data.id.trim()) {
+            return { kind: "accepted", providerId: data.id };
+          }
+        }
+        return { kind: "uncertain", error: "Unconfirmed gateway response" };
+      } catch {
+        return { kind: "uncertain", error: "No usable gateway response" };
+      }
+    },
+  };
+}
+```
+
+For this gateway, a timeout or missing message ID requires review. If your provider can safely replay an accepted request, use the worker’s `send(message, key, attempt)` arguments. Send the same key on every attempt. Keep `retryWindowMs` inside the provider’s replay window. Mark a retry as `ambiguous: true` whenever an earlier attempt may have succeeded. See [delivery and retries](/docs/delivery).
+
+## Verify and translate webhooks
+
+Use the provider’s verification library or documented authentication scheme. The example gateway uses Svix signatures. Install `svix` in the host app for this example. Add the following to `convex/gateway.ts`.
+
+```ts
+import { WebhookError } from "@clipin/convex-emails";
+import { Webhook } from "svix";
+
+export const verifyGateway: Adapter["verifyWebhook"] = async (raw, headers) => {
+  const secret = process.env.GATEWAY_WEBHOOK_SECRET;
+  if (!secret) throw new WebhookError(503, "Missing signing secret");
+
+  try {
+    await new Webhook(secret).verify(raw, {
+      "svix-id": headers.get("svix-id") ?? "",
+      "svix-timestamp": headers.get("svix-timestamp") ?? "",
+      "svix-signature": headers.get("svix-signature") ?? "",
+    });
+  } catch {
+    throw new WebhookError(401, "Invalid signature");
+  }
+
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== "object" || !("type" in data) ||
+      typeof data.type !== "string") throw new Error("Invalid event");
+
+  const type = data.type === "hard_bounce" ? "bounced"
+    : data.type === "spam_complaint" ? "complained"
+    : data.type === "delivered" ? "delivered" : null;
+  if (type === null) return [];
+
+  if (!("id" in data) || typeof data.id !== "string" || !data.id.trim() ||
+      !("email" in data) || typeof data.email !== "string" ||
+      data.email.length > 254 || !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(data.email)) {
+    throw new Error("Invalid message ID or recipient");
+  }
+  return [{ type, providerId: data.id, email: data.email }];
+};
+```
+
+Here, `id` is the send response ID. If the webhook has a separate event ID, use the message ID for `providerId`. An authenticated event ID can serve as `deduplicationKey` to identify repeated callbacks. A temporary failure must never become `bounced`. That event blocks the recipient across the entire component.
+
+## Connect the worker
+
+Mount the component as shown in [getting started](/docs/getting-started). In `convex/emails.ts`, configure your adapter and export its worker and HTTP action.
+
+```ts
+import { Emails } from "@clipin/convex-emails";
+import { components } from "./_generated/api";
+import { httpAction } from "./_generated/server";
+import { gateway, verifyGateway } from "./gateway";
+
+const email = new Emails(components.emails, {
+  adapter: gateway(verifyGateway),
+  testMode: true,
+});
+export const deliver = email.worker();
+export const webhook = httpAction((ctx, req) => email.handleWebhook(ctx, req));
+```
+
+Use `internal.emails.deliver` when you enqueue a message. Register a separate [HTTP route](/docs/webhooks#register-a-route-per-adapter) for this account. Keep both secrets in the host environment.
+
+## Test before live delivery
+
+Test mode skips `send`. It checks the queue and worker wiring. Test the adapter separately with mocked HTTP responses and signed webhook fixtures.
+
+- Confirm that one successful send and its delivery event use the same ID and recipient.
+- Simulate rate limits, timeouts, an invalid success response, and an exhausted retry budget.
+- Reject invalid signatures. Process a repeated valid event once.
+- Check that hard bounces and complaints block the next job, while temporary failures leave it eligible.
+- Verify that stored errors contain no credentials, message bodies, or raw provider responses.
+
+For working implementations, read the [Postmark adapter](https://github.com/clipinfit/convex-emails/blob/v0.0.2/packages/convex-emails/src/adapters/postmark.ts) and the [Resend adapter](https://github.com/clipinfit/convex-emails/blob/v0.0.2/packages/convex-emails/src/adapters/resend.ts).

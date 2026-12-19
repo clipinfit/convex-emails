@@ -43,99 +43,99 @@ export default function Home() {
           <div className="hero-grid" aria-hidden="true" />
           <Link href="/docs/release-status" className="release-pill">
             <span />
-            Built for Convex <span className="release-version">v0.0.2</span>
+            Open source · Apache-2.0{" "}
+            <span className="release-version">v0.0.2</span>
             <ArrowRight size={12} />
           </Link>
-          <p className="eyebrow">YOUR BACKEND. YOUR PROVIDER.</p>
+          <p className="eyebrow">TRANSACTIONAL EMAIL FOR CONVEX</p>
           <h1>
-            Email delivery.
+            Save the order.
             <br />
-            <span>On your terms.</span>
+            <span>Queue the receipt.</span>
           </h1>
           <p className="hero-description">
-            A persistent email queue for Convex.
-            <br />
-            Choose Plunk, Resend, Postmark, or Mailgun.
+            Save your data and queue an email in one Convex mutation. If the
+            mutation fails, no email goes out. After it commits, the queue
+            handles retries and tracks delivery.
           </p>
           <div className="hero-actions">
             <Link href="/docs/getting-started" className="button primary">
-              Start building <ArrowRight size={17} />
+              Try it offline <ArrowRight size={17} />
             </Link>
-            <a href={github} className="button secondary">
-              Explore the code <ArrowUpRight size={16} />
+            <a href="#providers" className="button secondary">
+              Simulate delivery <Activity size={16} />
             </a>
           </div>
           <p className="hero-note">
-            Open source · Apache-2.0 · Provider adapters included
+            Plunk · Resend · Postmark · Mailgun ·{" "}
+            <Link href="/docs/custom-adapters">Custom adapters</Link>
           </p>
-          <div className="signal-strip">
-            <span>
-              <span className="tiny-dot" />
-              PERSISTENT BY DESIGN
-            </span>
-            <span>QUEUE → DISPATCH → TRACK</span>
-            <span className="signal-end">CONVEX NATIVE</span>
-          </div>
         </section>
-        <section className="provider-section">
+        <section className="provider-section" id="providers">
           <div className="section-intro">
             <div>
-              <p className="eyebrow">ONE QUEUE. FOUR PROVIDERS.</p>
-              <h2>
-                Pick the provider.
-                <br />
-                Keep the architecture.
-              </h2>
+              <p className="eyebrow">INTERACTIVE EXAMPLE</p>
+              <h2>Did the receipt go out?</h2>
             </div>
             <p>
-              Scheduling, recipient restrictions, and message records stay in
-              Convex. Each adapter handles its provider’s API and retry rules.
+              A timeout can mean the provider accepted your email but the reply
+              never arrived. Pick a provider and see when the queue tries again.
             </p>
           </div>
           <ProviderDemo />
+          <div className="provider-links">
+            <Link href="/docs/adapters" className="text-link">
+              Configure a provider <ArrowRight size={15} />
+            </Link>
+            <Link href="/docs/custom-adapters" className="text-link">
+              Build an adapter <ArrowRight size={15} />
+            </Link>
+            <a
+              href={`${github}/issues/new?title=Provider%20request%3A%20`}
+              className="text-link"
+            >
+              Request a provider <ArrowUpRight size={15} />
+            </a>
+          </div>
         </section>
         <section className="features-section">
           <div className="section-intro">
             <div>
-              <p className="eyebrow">THE WORK AFTER “SEND”</p>
-              <h2>
-                Built for what
-                <br />
-                happens next.
-              </h2>
+              <p className="eyebrow">ONE QUEUE FOR EVERY PROVIDER</p>
+              <h2>Keep delivery history in Convex.</h2>
             </div>
             <Link href="/docs/delivery" className="text-link">
-              Understand delivery <ArrowRight size={16} />
+              Explore delivery states <ArrowRight size={16} />
             </Link>
           </div>
           <div className="features-grid">
             {[
               {
-                icon: Clock3,
+                icon: GitBranch,
                 n: "01",
-                title: "Set a time. Keep the job.",
-                text: "Queue now or schedule ahead. Convex persists the job. Cancel it before the worker starts.",
-                href: "/docs/scheduling",
+                title: "Handle duplicate requests",
+                text: "Two requests for the same receipt? Reuse its key and message to get the existing email ID while the record is stored.",
+                href: "/docs/getting-started#try-the-same-key-twice",
               },
               {
-                icon: GitBranch,
+                icon: Clock3,
                 n: "02",
-                title: "Different providers. Clear rules.",
-                text: "Each adapter classifies failures. Retries stay on the same route. Unclear outcomes can pause for review.",
-                href: "/docs/adapters",
+                title: "Cancel a reminder",
+                text: "Schedule a reminder for tomorrow. If the customer pays today, cancel the queued job before the worker starts.",
+                href: "/docs/scheduling",
               },
               {
                 icon: ShieldCheck,
                 n: "03",
-                title: "Carry restrictions forward.",
-                text: "Keep hard bounces and complaints blocked. Preserve marketing opt-outs across provider changes.",
+                title: "Respect past bounces",
+                text: "A hard bounce on one provider can stop a queued send on another. Every worker checks the same recipient list in this component.",
                 href: "/docs/suppression",
               },
               {
                 icon: Activity,
                 n: "04",
-                title: "Know where every message stands.",
-                text: "Inspect queued, accepted, delivered, and uncertain outcomes. Review ambiguous sends before taking action.",
+                title: "Trace a missing receipt",
+                text: "Look up the email ID to see the attempt count and current state. Check whether the provider accepted it or confirmed delivery.",
                 href: "/docs/delivery",
               },
             ].map((f) => (
@@ -158,12 +158,12 @@ export default function Home() {
             aria-label="Illustration of a React Email template rendered to HTML"
           >
             <div className="terminal-caption">
-              <Terminal size={14} /> YOUR TEMPLATE
+              <Terminal size={14} /> REACT EMAIL
             </div>
             <pre>
-              <code>{`<WelcomeEmail
+              <code>{`<ReceiptEmail
   name="Alex"
-  workspace="Studio"
+  order="1042"
 />`}</code>
             </pre>
             <div className="render-divider">
@@ -177,20 +177,20 @@ export default function Home() {
                 <Mail size={20} />
               </div>
               <span className="mono">STUDIO</span>
-              <h3>Welcome aboard, Alex.</h3>
+              <h3>Thanks for your order, Alex.</h3>
               <p>
-                Your workspace is ready.
+                Order #1042
                 <br />
-                Let’s make something worth sending.
+                Studio Pro · $24.00
               </p>
               <span className="preview-button">
-                Open your workspace <ArrowUpRight size={12} />
+                View receipt <ArrowUpRight size={12} />
               </span>
             </div>
             <small>Template illustration</small>
           </div>
           <div>
-            <p className="eyebrow">BRING YOUR OWN HTML</p>
+            <p className="eyebrow">REACT EMAIL OR PLAIN HTML</p>
             <h2>
               Your templates
               <br />
@@ -201,8 +201,8 @@ export default function Home() {
               template once, then pass the HTML to the queue.
             </p>
             <p>
-              Choose your provider independently of the way you build your
-              emails.
+              When you switch providers, new messages can use the same template.
+              Pending jobs stay with their original provider.
             </p>
             <Link href="/docs/react-email" className="text-link">
               Use React Email <ArrowRight size={16} />
@@ -211,13 +211,12 @@ export default function Home() {
         </section>
         <section className="closing">
           <div>
-            <p className="eyebrow">SMALL API. EXPLICIT BEHAVIOR.</p>
-            <h2>
-              Make email part
-              <br />
-              of your backend.
-            </h2>
-            <p>Start with the local example. No provider account required.</p>
+            <p className="eyebrow">TEST MODE IS ON BY DEFAULT</p>
+            <h2>Run your first worker.</h2>
+            <p>
+              Queue a message twice and check that you get one ID. No API key
+              required.
+            </p>
           </div>
           <div className="closing-actions">
             <Link href="/docs/getting-started" className="button primary">

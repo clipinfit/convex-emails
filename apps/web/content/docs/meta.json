@@ -5,6 +5,7 @@
     "getting-started",
     "api",
     "adapters",
+    "custom-adapters",
     "delivery",
     "scheduling",
     "suppression",

@@ -1,6 +1,6 @@
 ---
-title: Send an offline email
-description: Mount the component and run its automatic worker without credentials.
+title: Try the queue without a provider
+description: Run a worker, inspect the result, and see how a repeated request reuses the same email ID.
 ---
 
 Use Node.js 22 or later. Install the package:
@@ -28,30 +28,54 @@ export default app;
 import { Emails } from "@clipin/convex-emails";
 import { resend } from "@clipin/convex-emails/resend";
 import { components, internal } from "./_generated/api";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
+import { v } from "convex/values";
 
 const email = new Emails(components.emails, {
-	adapter: resend({ route: "resend-primary" }),
-	// The default records a test result without an HTTP send.
-	testMode: true,
+  adapter: resend({ route: "resend-primary" }),
+  // The default records a test result without an HTTP send.
+  testMode: true,
 });
 export const deliver = email.worker();
 export const example = internalMutation({
-	args: {},
-	handler: async (ctx): Promise<string> => email.sendEmail(ctx, {
-		worker: internal.emails.deliver,
-		idempotencyKey: "welcome:example-user",
-		from: "hello@example.com",
-		to: "reader@example.com",
-		subject: "Welcome aboard",
-		html: "<h1>You're in.</h1>",
-	}),
+  args: {},
+  handler: async (ctx): Promise<string> => email.sendEmail(ctx, {
+    worker: internal.emails.deliver,
+    idempotencyKey: "welcome:example-user",
+    from: "hello@example.com",
+    to: "reader@example.com",
+    subject: "Welcome aboard",
+    html: "<h1>You're in.</h1>",
+  }),
+});
+
+export const status = internalQuery({
+  args: { id: v.string() },
+  handler: async (ctx, { id }) => {
+    const row = await email.getStatus(ctx, id);
+    return row ? { state: row.state, attempts: row.attempts } : null;
+  },
 });
 ```
 
-Run `npx convex dev` to generate the component API and install the functions. Then run `npx convex run emails:example`. The mutation returns a local record ID. The scheduled worker changes that record from `queued` to `test`.
+Run `npx convex dev` to generate the component API and install the functions. Leave it running and open a second terminal.
 
-This setup does not call Resend. You can also use the [Plunk, Postmark, or Mailgun adapters](/docs/adapters).
+## Try the same key twice
+
+```sh
+npx convex run emails:example
+npx convex run emails:example
+```
+
+Both calls return the same local ID. The second call finds the matching key and reuses the first record. Copy that ID into the command below.
+
+```sh
+npx convex run emails:status '{"id":"YOUR_EMAIL_ID"}'
+```
+
+The worker changes the state from `queued` to `test`. When it finishes, expect `attempts: 1`. No provider request was made. The status query returns only two fields because the full record includes message content.
+
+Try changing the subject and running the example again with the same key. The component rejects the conflict. Use a new key for each distinct message. See [how keys and retries work](/docs/delivery).
 
 ## Enable a controlled live send
 

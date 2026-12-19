@@ -1,8 +1,18 @@
 # @clipin/convex-emails
 
-Persistent email delivery for Convex with Plunk, Resend, Postmark, and Mailgun adapters. Version **0.0.2**, Apache-2.0.
+**Queue transactional email in the same Convex mutation that saves your data.** If the mutation fails, the email job rolls back too. After it commits, Convex schedules the worker and keeps the delivery record.
 
-The component owns scheduling, pacing, deduplication, bounded retries, delivery history, and local suppression. Provider adapters own HTTP requests, webhook verification, and retry classification. React Email can render templates to the `html` field.
+Suppose two payment notifications arrive for one order. Give the receipt a key such as `receipt:1042`. A matching request returns the same email ID while the record exists. If the provider times out, the worker retries only when it can safely repeat the request. Otherwise it records `uncertain` for review.
+
+Use **Plunk, Resend, Postmark, or Mailgun**, or [build a custom adapter](https://convex-emails.vercel.app/docs/custom-adapters). Keep your React Email templates, delivery history, and recipient blocks when you switch providers on the same component.
+
+[Try the offline example](https://convex-emails.vercel.app/docs/getting-started) · [Simulate a timeout](https://convex-emails.vercel.app/#providers) · [Request a provider](https://github.com/clipinfit/convex-emails/issues/new?title=Provider%20request%3A%20)
+
+Version **0.0.2** · Apache-2.0
+
+```sh
+npm install @clipin/convex-emails convex
+```
 
 ```ts
 // convex/convex.config.ts
@@ -61,5 +71,3 @@ The default is offline. One recipient is supported per job. This package does no
 - [Source and local setup](https://github.com/clipinfit/convex-emails)
 - [Website](https://convex-emails.vercel.app)
 - [Documentation](https://convex-emails.vercel.app/docs)
-
-Install with `npm install @clipin/convex-emails convex`.

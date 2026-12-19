@@ -1,54 +1,74 @@
 "use client";
-import {
-  ArrowRight,
-  Check,
-  Clock3,
-  Copy,
-  Mail,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, Check, Copy } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 const providers = [
-  {
-    id: "plunk",
-    name: "Plunk",
-    policy:
-      "Plunk timeouts, conflicts, and server errors pause for review. A rate limit can safely schedule another attempt.",
-  },
-  {
-    id: "resend",
-    name: "Resend",
-    policy:
-      "Resend can replay the same keyed request. Transient errors retry inside the adapter’s bounded window.",
-  },
-  {
-    id: "postmark",
-    name: "Postmark",
-    policy:
-      "Postmark retries rate limits. A timeout or server error pauses delivery so you can check whether Postmark accepted the message.",
-  },
-  {
-    id: "mailgun",
-    name: "Mailgun",
-    policy:
-      "Set MAILGUN_DOMAIN to your sending domain. Rate limits allow another attempt. Timeouts and server errors pause delivery for review.",
-  },
+  { id: "plunk", name: "Plunk" },
+  { id: "resend", name: "Resend" },
+  { id: "postmark", name: "Postmark" },
+  { id: "mailgun", name: "Mailgun" },
 ] as const;
+const scenarios = ["Timeout", "Rate limit", "Delivery", "Hard bounce"] as const;
+type Provider = (typeof providers)[number];
+type Scenario = (typeof scenarios)[number];
+
+function simulate(provider: Provider, scenario: Scenario) {
+  switch (scenario) {
+    case "Timeout":
+      return provider.id === "resend"
+        ? {
+            states: ["queued", "processing", "queued"],
+            title: "Retry with the same key",
+            detail:
+              "Resend can return the original result for the same key. The worker retries within its time and attempt limits. If the result stays unclear, the record becomes uncertain.",
+            href: "/docs/delivery",
+          }
+        : {
+            states: ["queued", "processing", "uncertain"],
+            title: "Check before sending again",
+            detail: `${provider.name} may have accepted the receipt. The worker stops here. Check the provider’s records and resolve the outcome in Convex before you decide to resend.`,
+            href: "/docs/delivery#resolve-an-uncertain-record",
+          };
+    case "Rate limit":
+      return {
+        states: ["queued", "processing", "queued"],
+        title: "Wait for the next attempt",
+        detail: `${provider.name} returned HTTP 429. If the retry budget allows, the worker schedules another attempt on the same account. It respects the provider’s Retry-After header when present.`,
+        href: "/docs/delivery#retries-and-recovery",
+      };
+    case "Delivery":
+      return {
+        states: ["queued", "processing", "accepted", "delivered"],
+        title: "Confirm delivery in two steps",
+        detail: `${provider.name} returned a message ID. A verified webhook then confirmed that the recipient’s mail server accepted the receipt. Inbox placement is still up to that server.`,
+        href: "/docs/webhooks",
+      };
+    case "Hard bounce":
+      return {
+        states: ["queued", "processing", "accepted", "bounced"],
+        title: "Block the next send",
+        detail: `${provider.name} reported a permanent bounce. Convex blocks this address. Even if you switch providers, workers on the same component check the block before sending.`,
+        href: "/docs/suppression",
+      };
+  }
+}
 
 export function ProviderDemo() {
-  const [selected, setSelected] = useState<(typeof providers)[number]>(
-    providers[0],
-  );
+  const [selected, setSelected] = useState<Provider>(providers[0]);
+  const [scenario, setScenario] = useState<Scenario>("Timeout");
   const provider = selected.id;
+  const result = simulate(selected, scenario);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
     "idle",
   );
   const code = `import { Emails } from "@clipin/convex-emails";
 import { ${provider} } from "@clipin/convex-emails/${provider}";
+import { components } from "./_generated/api";
 
 const email = new Emails(components.emails, {
   adapter: ${provider}({ route: "${provider}-primary" }),
+  testMode: true,
 });
 
 export const deliver = email.worker();`;
@@ -61,10 +81,10 @@ export const deliver = email.worker();`;
     }
   }
   return (
-    <div className="demo" id="providers">
+    <div className="demo">
       <div className="demo-top">
-        <span className="mono">01 / CHOOSE YOUR PROVIDER</span>
-        <fieldset aria-label="Email provider">
+        <fieldset>
+          <legend className="mono">01 / PROVIDER</legend>
           {providers.map((p) => (
             <button
               type="button"
@@ -79,31 +99,39 @@ export const deliver = email.worker();`;
             </button>
           ))}
         </fieldset>
-      </div>
-      <div className="demo-flow">
-        <div>
-          <span className="flow-icon">
-            <Mail size={21} />
-          </span>
-          <strong>Your app</strong>
-          <small>Queue a message</small>
-        </div>
-        <ArrowRight size={18} />
-        <div className="flow-core">
-          <span className="flow-icon">
-            <span className="mini-grid">▦</span>
-          </span>
-          <strong>convex-emails</strong>
-          <small>Schedule · pace · record</small>
-        </div>
-        <ArrowRight size={18} />
-        <div>
-          <span className="flow-icon provider-letter">{selected.name[0]}</span>
-          <strong>{selected.name}</strong>
-          <small>Deliver the email</small>
-        </div>
+        <fieldset>
+          <legend className="mono">02 / FIRST ATTEMPT</legend>
+          {scenarios.map((item) => (
+            <button
+              type="button"
+              aria-pressed={scenario === item}
+              key={item}
+              onClick={() => setScenario(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </fieldset>
       </div>
       <div className="demo-bottom">
+        <div className="policy-pane" aria-live="polite" aria-atomic="true">
+          <span className="mono">
+            RECEIPT #1042 · {selected.name.toUpperCase()}
+          </span>
+          <ol className="demo-flow" aria-label="Simulated email states">
+            {result.states.map((state, index) => (
+              <li key={result.states.slice(0, index + 1).join("-")}>
+                {index > 0 && <ArrowRight size={14} aria-hidden="true" />}
+                <code data-review={state === "uncertain"}>{state}</code>
+              </li>
+            ))}
+          </ol>
+          <h3>{result.title}</h3>
+          <p>{result.detail}</p>
+          <Link className="text-link" href={result.href}>
+            Read the guide <ArrowRight size={15} />
+          </Link>
+        </div>
         <div className="code-pane">
           <div className="code-top">
             <span>convex/emails.ts</span>
@@ -123,26 +151,8 @@ export const deliver = email.worker();`;
               ? "Copied"
               : copyState === "error"
                 ? "Select the code to copy it"
-                : "Test mode is enabled by default."}
+                : "Test mode runs the worker without contacting the provider."}
           </span>
-        </div>
-        <div className="policy-pane">
-          <span className="mono">ADAPTER BEHAVIOR</span>
-          <h3>
-            {provider !== "resend"
-              ? "Stop when the result is unclear."
-              : "Retry with the same request key."}
-          </h3>
-          <p aria-live="polite">{selected.policy}</p>
-          <div className="policy-detail">
-            <Clock3 size={15} /> Automatic scheduling
-          </div>
-          <div className="policy-detail">
-            <ShieldCheck size={15} /> The same persistent queue
-          </div>
-          <small>
-            Architecture illustration. No email is sent from this page.
-          </small>
         </div>
       </div>
     </div>

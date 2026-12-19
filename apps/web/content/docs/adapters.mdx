@@ -50,6 +50,8 @@ Export a worker and webhook for each instance. All four can share one component 
 
 ## Custom adapters
 
+[Build a custom adapter](/docs/custom-adapters) to connect another email API. The guide covers request mapping, signature verification, failure handling, and offline testing. You can also [request a built-in provider](https://github.com/clipinfit/convex-emails/issues/new?title=Provider%20request%3A%20).
+
 The public `Adapter` type defines `name`, `route`, `retryWindowMs`, `capabilities.text`, `send`, and `verifyWebhook`. `send` returns a discriminated `Outcome`: `accepted`, `retry`, `failed`, or `uncertain`.
 
 A retry includes `delayMs` and `ambiguous`. Set `ambiguous: true` if an earlier request may have been accepted. Never return a retry for an ambiguous request unless the provider supports safe replay with the supplied key. Use `WebhookError` to return an authentication status from `verifyWebhook`.

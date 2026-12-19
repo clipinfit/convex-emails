@@ -1,12 +1,16 @@
 # convex-emails
 
-Persistent email delivery for Convex, with **Plunk, Resend, Postmark, and Mailgun adapters**.
+**Queue transactional email in the same Convex mutation that saves your data.** If the mutation fails, the email job rolls back too. After it commits, Convex schedules the worker and keeps the delivery record.
 
-One component owns the queue, future sends, pacing, retries, and delivery records. An adapter owns the provider request and failure policy. Keep your React Email templates and local preview workflow.
+Suppose two payment notifications arrive for one order. Give the receipt a key such as `receipt:1042`. A matching request returns the same email ID while the record exists. If the provider times out, the worker retries only when it can safely repeat the request. Otherwise it records `uncertain` for review.
+
+Use **Plunk, Resend, Postmark, or Mailgun**, or [build a custom adapter](https://convex-emails.vercel.app/docs/custom-adapters). Keep your React Email templates, delivery history, and recipient blocks when you switch providers on the same component.
+
+[Try the offline example](https://convex-emails.vercel.app/docs/getting-started) · [Simulate a timeout](https://convex-emails.vercel.app/#providers) · [Request a provider](https://github.com/clipinfit/convex-emails/issues/new?title=Provider%20request%3A%20)
 
 Version **0.0.2**. Apache-2.0. This repository contains the package, example backend, marketing website, and searchable documentation.
 
-[Website](https://convex-emails.vercel.app) · [Documentation](https://convex-emails.vercel.app/docs) · [Getting started](https://convex-emails.vercel.app/docs/getting-started)
+[Website](https://convex-emails.vercel.app) · [Documentation](https://convex-emails.vercel.app/docs) · [API reference](https://convex-emails.vercel.app/docs/api)
 
 ## What it does
 

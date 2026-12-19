@@ -1,23 +1,43 @@
 ---
-title: Email delivery for Convex
-description: One persistent queue with Plunk, Resend, Postmark, and Mailgun adapters.
+title: Transactional email for Convex
+description: Save your application data and queue its email in one mutation. Follow the message from the first attempt to the delivery webhook.
 ---
 
-`convex-emails` schedules email jobs, records their state, and applies provider-specific retry rules. Your Convex application owns the message and authorization. Your selected adapter owns the provider request.
+Imagine a customer pays for an order. You want the receipt to go out only if the order update succeeds. You also want a second payment notification to reuse the first receipt.
 
-Version **0.0.2** includes Plunk, Resend, Postmark, and Mailgun adapters. See [release status](/docs/release-status) for the supported scope and validation limits.
+With `@clipin/convex-emails`, call `sendEmail` in the same Convex mutation that updates the order. Convex commits both writes together. If the mutation throws, the order update and the queued email both roll back. After the commit, a scheduled worker contacts the provider.
 
-Start with [the offline example](/docs/getting-started), compare [adapter behavior](/docs/adapters), or read [the API reference](/docs/api).
+[Run the offline example](/docs/getting-started) or [simulate a delivery](/#providers) without a provider account.
 
-## Ownership
+## One receipt per order
 
-| Layer | Responsibility |
-| --- | --- |
-| Application | Authorization, content, consent, verified senders, and provider credentials |
-| Component | Queue, scheduling, pacing, deduplication, retry budget, state, and restrictions |
-| Adapter | HTTP request, response classification, webhook authentication, and normalized events |
-| Provider | Email transport, account quotas, sender verification, and mailbox delivery |
+After you [configure the worker](/docs/getting-started#mount-and-configure), use a stable key for each receipt. This example assumes a trusted payment handler has verified the payment and loaded the order.
 
-React Email remains a local renderer. Its HTML enters the same queue as any other template output.
+```ts
+// Inside the mutation that records a verified payment
+await ctx.db.patch(order._id, { paid: true });
 
-Version 0.0.2 supports transactional messages with one recipient. Campaigns, segments, contact synchronization, attachments, and provider templates are outside this version.
+const emailId = await email.sendEmail(ctx, {
+  worker: internal.emails.deliver,
+  idempotencyKey: `receipt:${order._id}`,
+  from: "billing@example.com",
+  to: order.email,
+  subject: "Payment received",
+  html: "<p>Thanks for your payment.</p>",
+});
+```
+
+If the same notification arrives again, the same key and matching request return the original email ID. A different message under that key raises an error. Keep the record for as long as your app might repeat the operation. [Cleanup](/docs/operations) removes the key with the record.
+
+## What happens after the commit?
+
+- **The provider is busy.** A rate limit schedules another attempt within the retry budget. Each provider account has its own [sending pace](/docs/scheduling#pacing).
+- **The response never arrives.** A timeout can happen after the provider accepted the receipt. The worker retries only when the adapter supports safe replay. Otherwise it records `uncertain` so you can [check before resending](/docs/delivery#resolve-an-uncertain-record).
+- **The customer asks about delivery.** Use the local ID to check the current state and attempt count. Provider acceptance and [confirmed delivery](/docs/webhooks) are separate events.
+- **The address bounces permanently.** A verified bounce blocks later sends across routes on this component. Workers check [recipient restrictions](/docs/suppression) again before sending.
+
+## Change providers without rebuilding the queue
+
+Choose [Plunk, Resend, Postmark, or Mailgun](/docs/adapters), or [write a custom adapter](/docs/custom-adapters). Keep your [React Email templates](/docs/react-email), scheduled jobs, and delivery records in your app. When you [switch providers](/docs/migration), keep the old worker active for pending jobs.
+
+Version 0.0.2 sends one transactional message to one recipient per job. Campaigns, contact sync, and attachments are outside its scope. The component cannot guarantee exactly-once delivery or inbox placement. See the [API reference](/docs/api) and [release status](/docs/release-status).
