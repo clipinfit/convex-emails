@@ -59,10 +59,24 @@ Plunk's default body lacks the required `type`. A `Permanent` bounce blocks the 
 
 This uses a shared secret, not a provider signature. Plunk workflow callbacks have no automatic failure retry. Arrange reconciliation for missed events. See [Plunk webhooks](https://docs.useplunk.com/guides/webhooks).
 
+## Postmark
+
+Set `POSTMARK_WEBHOOK_SECRET` to a shared secret. In the outbound stream, [configure a webhook](https://postmarkapp.com/developer/api/webhooks-api) for delivery, bounce, and spam complaint events. Add a custom `Authorization` header with the value `Bearer YOUR_SECRET`. Leave message content disabled. The example uses `/postmark-webhook`.
+
+The adapter uses `MessageID` and the delivery `Recipient` or bounce and complaint `Email`. Only [hard bounces](https://postmarkapp.com/developer/webhooks/bounce-webhook) and spam complaints block future sends. A soft bounce leaves the local restriction unchanged. Keep Postmark suppression enabled.
+
+## Mailgun
+
+Set `MAILGUN_WEBHOOK_SIGNING_KEY` to the webhook signing key. Keep it separate from `MAILGUN_API_KEY`. Configure [event webhooks](https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/webhook-payloads) for deliveries, permanent failures, and spam complaints on the sending domain. The example uses `/mailgun-webhook`.
+
+The receiver reads the JSON envelope, verifies the [Mailgun signature](https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/securing-webhooks) over the timestamp and token, and checks that `event-data.domain.name` matches the configured domain. It rejects timestamps more than five minutes from the host clock. A delayed request outside that window needs reconciliation. Keep webhook bodies private. The signature covers only the timestamp and token.
+
+The adapter requires the recipient and `message.headers.message-id` for tracked events. It ignores temporary failures, soft bounces, and permanent failures with a reason other than `bounce`. Only permanent bounces and spam complaints block the recipient. The exported `parseMailgunEvent` accepts the inner `event-data` object. Use `handleWebhook` to authenticate incoming requests.
+
 ## Receiver behavior
 
-The receiver limits the body to 64 KiB and rejects invalid UTF-8. Authentication precedes JSON parsing and database changes. Exact repeated bodies are deduplicated per route. Selected normalized fields are stored, not raw payloads.
+The receiver limits the body to 64 KiB and rejects invalid UTF-8. Authentication precedes database changes. The receiver deduplicates Mailgun events by signed token and other built-in events by exact request body. Each route has a separate history. The component stores selected normalized fields and a hash for deduplication.
 
-Successful processing returns 204. Bad authentication returns 401. Missing credentials return 503. Invalid payloads return 400. Oversized bodies return 413. Non-POST requests return 405. Database failures propagate so the provider can observe the failure.
+Successful processing returns 200 for Postmark and Mailgun, or 204 for Plunk and Resend. Bad authentication returns 401. Missing credentials return 503. Invalid payloads return 400. Oversized bodies return 413. Non-POST requests return 405. Database failures propagate so the provider can observe the failure.
 
 No polling reconciliation job or event-retention job is included. Delivery state can remain `accepted` when a callback is lost.

@@ -1,28 +1,34 @@
 ---
 title: Provider adapters
-description: Compare Plunk and Resend behavior without hiding their differences.
+description: Compare credentials, message fields, and retry rules for all four providers.
 ---
 
 An adapter maps the common message to a provider request. The core persists its name and route with the job. The route identifies one provider account. Keep that identity stable across deployments.
 
-| Capability | Plunk | Resend |
-| --- | --- | --- |
-| Endpoint | `https://next-api.useplunk.com/v1/send` | `https://api.resend.com/emails` |
-| Host API key | `PLUNK_API_KEY` | `RESEND_API_KEY` |
-| HTML | Yes | Yes |
-| Explicit plain text | Rejected | Supported |
-| HTTP 429 | Bounded retry | Bounded retry |
-| Timeout, network failure, HTTP 5xx | Stop as uncertain | Retry with the same key within the budget |
-| HTTP 409 | Uncertain | Retry only `concurrent_idempotent_requests`; otherwise uncertain |
-| Webhook authentication | Workflow bearer secret | Svix signature and timestamp |
-| Subscription mutation on send | None | None |
+| Provider | Host credentials for sending | Plain text override | Webhook authentication |
+| --- | --- | --- | --- |
+| Plunk | `PLUNK_API_KEY` | No | Workflow bearer secret |
+| Resend | `RESEND_API_KEY` | Yes | Svix signature and timestamp |
+| Postmark | `POSTMARK_SERVER_TOKEN` | Yes | Custom bearer header |
+| Mailgun | `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` | Yes | Signing key and timestamp |
 
-Plunk maps `html` to `body` and `replyTo` to `reply`. Resend maps `replyTo` to `reply_to` and sends `to` as a one-item array. Each request has a 20-second timeout and rejects redirects.
+Each request has a 20-second timeout and rejects redirects. All four adapters retry HTTP 429 within the attempt and time limits. None changes subscriptions on send.
+
+Plunk, Postmark, and Mailgun stop for review after a timeout, network failure, HTTP 408, 409, or 5xx. Resend can retry with the same key inside the retry window. For HTTP 409, Resend retries only `concurrent_idempotent_requests`. See [delivery and retries](/docs/delivery).
+
+## Provider endpoints
+
+- Plunk sends to `https://next-api.useplunk.com/v1/send`. It maps `html` to `body` and `replyTo` to `reply`.
+- Resend sends to `https://api.resend.com/emails`. It maps `replyTo` to `reply_to` and sends `to` as a one-item array.
+- [Postmark](https://postmarkapp.com/developer/api/email-api) sends to `https://api.postmarkapp.com/email` on the default outbound transactional stream. Use a server token. The adapter records the response `MessageID`.
+- [Mailgun](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages) sends multipart form data to `https://api.mailgun.net/v3/{domain}/messages`. Supply the verified sending domain via `MAILGUN_DOMAIN` or the `domain` option. For EU domains, set `apiBaseUrl: "https://api.eu.mailgun.net"`. The adapter removes angle brackets from message IDs to match webhook IDs. Use the same format for manual resolution.
 
 ## Select an adapter
 
 ```ts
 import { Emails } from "@clipin/convex-emails";
+import { mailgun } from "@clipin/convex-emails/mailgun";
+import { postmark } from "@clipin/convex-emails/postmark";
 import { plunk } from "@clipin/convex-emails/plunk";
 import { resend } from "@clipin/convex-emails/resend";
 
@@ -32,14 +38,22 @@ const primary = new Emails(components.emails, {
 const secondary = new Emails(components.emails, {
 	adapter: resend({ route: "resend-primary" }),
 });
+const postmarkEmail = new Emails(components.emails, {
+	adapter: postmark({ route: "postmark-primary" }),
+});
+const mailgunEmail = new Emails(components.emails, {
+	adapter: mailgun({ route: "mailgun-primary", domain: "mg.example.com" }),
+});
 ```
 
-Export a worker and webhook for each instance. Both can share one component mount. Restrictions apply across that mount. Independent mounts have independent restrictions and pacing.
+Export a worker and webhook for each instance. All four can share one component mount. Restrictions apply across that mount. Independent mounts have independent restrictions and pacing.
 
 ## Custom adapters
 
 The public `Adapter` type defines `name`, `route`, `retryWindowMs`, `capabilities.text`, `send`, and `verifyWebhook`. `send` returns a discriminated `Outcome`: `accepted`, `retry`, `failed`, or `uncertain`.
 
 A retry includes `delayMs` and `ambiguous`. Set `ambiguous: true` if an earlier request may have been accepted. Never return a retry for an ambiguous request unless the provider supports safe replay with the supplied key. Use `WebhookError` to return an authentication status from `verifyWebhook`.
+
+Set `webhookSuccessStatus: 200` if the provider requires it. The default is 204. Verified events can include a stable `deduplicationKey`. The receiver hashes it in place of the raw request body and adds the event index.
 
 Custom adapters run as trusted host code. The component cannot enforce the truth of their safety claims. There is no automatic cross-provider failover.

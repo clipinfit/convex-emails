@@ -826,3 +826,99 @@ it("rejects unsupported Plunk text before enqueue", async () => {
     ).page,
   ).toHaveLength(0);
 });
+
+it.each(["postmark", "mailgun"] as const)(
+  "runs the %s example offline",
+  async (provider) => {
+    const t = setup();
+    const id = await t.mutation(internal.emails.enqueue, {
+      key: provider,
+      provider,
+      to: message.to,
+    });
+    vi.advanceTimersByTime(0);
+    await t.finishInProgressScheduledFunctions();
+    expect(await t.query(components.emails.lib.get, { id })).toMatchObject({
+      provider,
+      route: `${provider}-primary`,
+      state: "test",
+    });
+  },
+);
+
+it("applies Postmark hard bounces through the example HTTP route", async () => {
+  const t = setup();
+  vi.stubEnv("POSTMARK_WEBHOOK_SECRET", "test-secret");
+  const post = (Type: string) =>
+    t.fetch("/postmark-webhook", {
+      method: "POST",
+      headers: { authorization: "Bearer test-secret" },
+      body: JSON.stringify({
+        RecordType: "Bounce",
+        Type,
+        Email: message.to,
+        MessageID: "pm1",
+      }),
+    });
+  const restriction = () =>
+    t.query(components.emails.lib.restriction, { email: message.to });
+  expect((await post("SoftBounce")).status).toBe(200);
+  expect(await restriction()).toBeNull();
+  expect((await post("HardBounce")).status).toBe(200);
+  expect((await restriction())?.blocked).toBe(true);
+});
+
+it("matches Mailgun send and delivery IDs and deduplicates the signed token", async () => {
+  const { createHmac } = await import("node:crypto");
+  const { createFunctionHandle } = await import("convex/server");
+  const t = setup();
+  vi.stubEnv("MAILGUN_API_KEY", "test-key");
+  vi.stubEnv("MAILGUN_DOMAIN", "mg.example.com");
+  vi.stubEnv("MAILGUN_WEBHOOK_SIGNING_KEY", "signing-key");
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ id: "<mg1@example.com>" }),
+  );
+  const worker = await t.run(() =>
+    createFunctionHandle(internal.emails.deliverMailgun),
+  );
+  const id = await t.mutation(components.emails.lib.enqueue, {
+    key: "mailgun",
+    message,
+    worker,
+    testMode: false,
+    scheduledAt: Date.now(),
+    intervalMs: 1000,
+    route: "mailgun-primary",
+    provider: "mailgun",
+    maxAttempts: 5,
+    retryWindowMs: 23 * 3600000,
+  });
+  vi.advanceTimersByTime(0);
+  await t.finishInProgressScheduledFunctions();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const token = "b".repeat(50);
+  const signature = createHmac("sha256", "signing-key")
+    .update(`${timestamp}${token}`)
+    .digest("hex");
+  const post = (event: string) =>
+    t.fetch("/mailgun-webhook", {
+      method: "POST",
+      body: JSON.stringify({
+        signature: { timestamp, token, signature },
+        "event-data": {
+          event,
+          domain: { name: "mg.example.com" },
+          recipient: message.to,
+          message: { headers: { "message-id": "mg1@example.com" } },
+        },
+      }),
+    });
+  expect((await post("delivered")).status).toBe(200);
+  expect((await post("complained")).status).toBe(200);
+  expect((await t.query(components.emails.lib.get, { id }))?.state).toBe(
+    "delivered",
+  );
+  expect(
+    await t.query(components.emails.lib.restriction, { email: message.to }),
+  ).toBeNull();
+});

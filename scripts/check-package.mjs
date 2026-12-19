@@ -18,6 +18,8 @@ try {
     "dist/client/index.d.ts",
     "dist/adapters/plunk.js",
     "dist/adapters/resend.js",
+    "dist/adapters/mailgun.js",
+    "dist/adapters/postmark.js",
     "dist/component/convex.config.js",
     "dist/component/_generated/component.d.ts",
     "src/test.ts",
@@ -56,12 +58,12 @@ try {
   );
   writeFileSync(
     join(temp, "check.mjs"),
-    `import {Emails} from '@clipin/convex-emails';\nimport {plunk} from '@clipin/convex-emails/plunk';\nimport {resend} from '@clipin/convex-emails/resend';\nimport config from '@clipin/convex-emails/convex.config.js';\nif(typeof plunk!=='function'||typeof resend!=='function') throw new Error('Missing adapters');\nif(typeof Emails!=='function'||!config) throw new Error('Invalid exports');\n`,
+    `import {Emails} from '@clipin/convex-emails';\nimport {plunk} from '@clipin/convex-emails/plunk';\nimport {resend} from '@clipin/convex-emails/resend';\nimport {postmark} from '@clipin/convex-emails/postmark';\nimport {mailgun} from '@clipin/convex-emails/mailgun';\nimport config from '@clipin/convex-emails/convex.config.js';\nif([plunk,resend,postmark,mailgun].some(adapter=>typeof adapter!=='function')) throw new Error('Missing adapters');\nif(typeof Emails!=='function'||!config) throw new Error('Invalid exports');\n`,
   );
   execFileSync("node", ["check.mjs"], { cwd: temp, stdio: "inherit" });
   writeFileSync(
     join(temp, "consumer.ts"),
-    `import {Emails} from '@clipin/convex-emails';\nimport {plunk} from '@clipin/convex-emails/plunk';\nimport {resend} from '@clipin/convex-emails/resend';\nimport type {ComponentApi} from '@clipin/convex-emails/_generated/component.js';\nimport {defineApp} from 'convex/server';\nimport config from '@clipin/convex-emails/convex.config.js';\ndeclare const component:ComponentApi;\nconst emails=new Emails(component,{adapter:plunk({route:'plunk-test'})});\nexport const worker=emails.worker();\nexport const other=new Emails(component,{adapter:resend({route:'resend-test'})}).worker();\nconst app=defineApp();app.use(config);\n`,
+    `import {Emails} from '@clipin/convex-emails';\nimport {plunk} from '@clipin/convex-emails/plunk';\nimport {resend} from '@clipin/convex-emails/resend';\nimport {postmark} from '@clipin/convex-emails/postmark';\nimport {mailgun} from '@clipin/convex-emails/mailgun';\nimport type {ComponentApi} from '@clipin/convex-emails/_generated/component.js';\nimport {defineApp} from 'convex/server';\nimport config from '@clipin/convex-emails/convex.config.js';\ndeclare const component:ComponentApi;\nconst emails=new Emails(component,{adapter:plunk({route:'plunk-test'})});\nexport const worker=emails.worker();\nexport const other=new Emails(component,{adapter:resend({route:'resend-test'})}).worker();\nexport const pm=new Emails(component,{adapter:postmark({route:'postmark-test'})}).worker();\nexport const mg=new Emails(component,{adapter:mailgun({route:'mailgun-test',domain:'mg.example.com'})}).worker();\nconst app=defineApp();app.use(config);\n`,
   );
   execFileSync(
     join(temp, "node_modules/.bin/tsc"),

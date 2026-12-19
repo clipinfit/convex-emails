@@ -1,11 +1,11 @@
 ---
 title: Email delivery for Convex
-description: One persistent queue with Plunk and Resend adapters.
+description: One persistent queue with Plunk, Resend, Postmark, and Mailgun adapters.
 ---
 
 `convex-emails` schedules email jobs, records their state, and applies provider-specific retry rules. Your Convex application owns the message and authorization. Your selected adapter owns the provider request.
 
-Version **0.0.1** includes Plunk and Resend adapters. See [release status](/docs/release-status) for the supported scope and validation limits.
+Version **0.0.2** includes Plunk, Resend, Postmark, and Mailgun adapters. See [release status](/docs/release-status) for the supported scope and validation limits.
 
 Start with [the offline example](/docs/getting-started), compare [adapter behavior](/docs/adapters), or read [the API reference](/docs/api).
 
@@ -20,4 +20,4 @@ Start with [the offline example](/docs/getting-started), compare [adapter behavi
 
 React Email remains a local renderer. Its HTML enters the same queue as any other template output.
 
-Version 0.0.1 supports transactional messages with one recipient. Campaigns, segments, contact synchronization, attachments, and provider templates are outside this version.
+Version 0.0.2 supports transactional messages with one recipient. Campaigns, segments, contact synchronization, attachments, and provider templates are outside this version.

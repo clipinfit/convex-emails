@@ -703,6 +703,15 @@ button {
     padding: 15px;
     flex-wrap: wrap;
   }
+  .demo fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    width: 100%;
+    min-width: 0;
+  }
+  .demo fieldset button {
+    padding: 10px 4px;
+  }
   .demo-flow {
     gap: 8px;
     padding: 28px 12px;

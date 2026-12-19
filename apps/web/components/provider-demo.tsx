@@ -8,8 +8,39 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
+
+const providers = [
+  {
+    id: "plunk",
+    name: "Plunk",
+    policy:
+      "Plunk timeouts, conflicts, and server errors pause for review. A rate limit can safely schedule another attempt.",
+  },
+  {
+    id: "resend",
+    name: "Resend",
+    policy:
+      "Resend can replay the same keyed request. Transient errors retry inside the adapter’s bounded window.",
+  },
+  {
+    id: "postmark",
+    name: "Postmark",
+    policy:
+      "Postmark retries rate limits. A timeout or server error pauses delivery so you can check whether Postmark accepted the message.",
+  },
+  {
+    id: "mailgun",
+    name: "Mailgun",
+    policy:
+      "Set MAILGUN_DOMAIN to your sending domain. Rate limits allow another attempt. Timeouts and server errors pause delivery for review.",
+  },
+] as const;
+
 export function ProviderDemo() {
-  const [provider, setProvider] = useState<"plunk" | "resend">("plunk");
+  const [selected, setSelected] = useState<(typeof providers)[number]>(
+    providers[0],
+  );
+  const provider = selected.id;
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
     "idle",
   );
@@ -34,17 +65,17 @@ export const deliver = email.worker();`;
       <div className="demo-top">
         <span className="mono">01 / CHOOSE YOUR PROVIDER</span>
         <fieldset aria-label="Email provider">
-          {(["plunk", "resend"] as const).map((p) => (
+          {providers.map((p) => (
             <button
               type="button"
-              aria-pressed={provider === p}
-              key={p}
+              aria-pressed={provider === p.id}
+              key={p.id}
               onClick={() => {
-                setProvider(p);
+                setSelected(p);
                 setCopyState("idle");
               }}
             >
-              {p === "plunk" ? "Plunk" : "Resend"}
+              {p.name}
             </button>
           ))}
         </fieldset>
@@ -67,10 +98,8 @@ export const deliver = email.worker();`;
         </div>
         <ArrowRight size={18} />
         <div>
-          <span className="flow-icon provider-letter">
-            {provider === "plunk" ? "P" : "R"}
-          </span>
-          <strong>{provider === "plunk" ? "Plunk" : "Resend"}</strong>
+          <span className="flow-icon provider-letter">{selected.name[0]}</span>
+          <strong>{selected.name}</strong>
           <small>Deliver the email</small>
         </div>
       </div>
@@ -100,15 +129,11 @@ export const deliver = email.worker();`;
         <div className="policy-pane">
           <span className="mono">ADAPTER BEHAVIOR</span>
           <h3>
-            {provider === "plunk"
+            {provider !== "resend"
               ? "Stop when the result is unclear."
               : "Retry with the same request key."}
           </h3>
-          <p aria-live="polite">
-            {provider === "plunk"
-              ? "Plunk timeouts, conflicts, and server errors pause for review. A rate limit can safely schedule another attempt."
-              : "Resend can replay the same keyed request. Transient errors retry inside the adapter’s bounded window."}
-          </p>
+          <p aria-live="polite">{selected.policy}</p>
           <div className="policy-detail">
             <Clock3 size={15} /> Automatic scheduling
           </div>

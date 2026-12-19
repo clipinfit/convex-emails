@@ -1,6 +1,6 @@
 # @clipin/convex-emails
 
-Persistent email delivery for Convex with Plunk and Resend adapters. Version **0.0.1**, Apache-2.0.
+Persistent email delivery for Convex with Plunk, Resend, Postmark, and Mailgun adapters. Version **0.0.2**, Apache-2.0.
 
 The component owns scheduling, pacing, deduplication, bounded retries, delivery history, and local suppression. Provider adapters own HTTP requests, webhook verification, and retry classification. React Email can render templates to the `html` field.
 
@@ -41,7 +41,18 @@ export const example = internalMutation({
 });
 ```
 
-For Plunk, use `plunk({ route: "plunk-primary" })` from `@clipin/convex-emails/plunk`. Set `PLUNK_API_KEY` or `RESEND_API_KEY` in the host deployment. Explicitly disable test mode after you verify the sender and receiver configuration.
+## Provider configuration
+
+Import the adapter from its package path. Configure only the selected provider in the host deployment.
+
+| Import path                      | Adapter                                   | Send credentials                    |
+| -------------------------------- | ----------------------------------------- | ----------------------------------- |
+| `@clipin/convex-emails/plunk`    | `plunk({ route: "plunk-primary" })`       | `PLUNK_API_KEY`                     |
+| `@clipin/convex-emails/resend`   | `resend({ route: "resend-primary" })`     | `RESEND_API_KEY`                    |
+| `@clipin/convex-emails/postmark` | `postmark({ route: "postmark-primary" })` | `POSTMARK_SERVER_TOKEN`             |
+| `@clipin/convex-emails/mailgun`  | `mailgun({ route: "mailgun-primary" })`   | `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` |
+
+For Mailgun EU, set `apiBaseUrl: "https://api.eu.mailgun.net"`. Configure [webhooks](https://convex-emails.vercel.app/docs/webhooks) and verify your sender before setting `testMode: false`. Postmark and Mailgun retry rate limits. They stop for review after a timeout or server error.
 
 A route must remain bound to one provider account. Keep a separate worker and webhook route for each account. Existing jobs do not move when you select a different adapter.
 

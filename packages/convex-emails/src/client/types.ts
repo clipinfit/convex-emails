@@ -22,8 +22,12 @@ export type Adapter = {
   readonly route: string;
   readonly retryWindowMs: number;
   readonly capabilities: { readonly text: boolean };
+  readonly webhookSuccessStatus?: 200 | 204;
   send(message: Message, key: string, attempt: number): Promise<Outcome>;
-  verifyWebhook(raw: string, headers: Headers): Promise<EmailEvent[]>;
+  verifyWebhook(
+    raw: string,
+    headers: Headers,
+  ): Promise<(EmailEvent & { deduplicationKey?: string })[]>;
 };
 export type AdapterOptions = {
   route: string;

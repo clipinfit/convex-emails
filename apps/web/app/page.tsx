@@ -43,7 +43,7 @@ export default function Home() {
           <div className="hero-grid" aria-hidden="true" />
           <Link href="/docs/release-status" className="release-pill">
             <span />
-            Built for Convex <span className="release-version">v0.0.1</span>
+            Built for Convex <span className="release-version">v0.0.2</span>
             <ArrowRight size={12} />
           </Link>
           <p className="eyebrow">YOUR BACKEND. YOUR PROVIDER.</p>
@@ -55,7 +55,7 @@ export default function Home() {
           <p className="hero-description">
             A persistent email queue for Convex.
             <br />
-            Plug in Plunk or Resend. Keep the delivery logic in one place.
+            Choose Plunk, Resend, Postmark, or Mailgun.
           </p>
           <div className="hero-actions">
             <Link href="/docs/getting-started" className="button primary">
@@ -80,7 +80,7 @@ export default function Home() {
         <section className="provider-section">
           <div className="section-intro">
             <div>
-              <p className="eyebrow">ONE QUEUE. TWO WAYS TO SEND.</p>
+              <p className="eyebrow">ONE QUEUE. FOUR PROVIDERS.</p>
               <h2>
                 Pick the provider.
                 <br />
@@ -121,7 +121,7 @@ export default function Home() {
                 icon: GitBranch,
                 n: "02",
                 title: "Different providers. Clear rules.",
-                text: "Each adapter classifies failures. Safe retries stay on the same route with the same request key.",
+                text: "Each adapter classifies failures. Retries stay on the same route. Unclear outcomes can pause for review.",
                 href: "/docs/adapters",
               },
               {
@@ -224,7 +224,7 @@ export default function Home() {
               Read the setup guide <ArrowRight size={17} />
             </Link>
             <Link href="/docs/release-status">
-              Version 0.0.1 · validation and release status{" "}
+              Version 0.0.2 · validation and release status{" "}
               <ArrowUpRight size={13} />
             </Link>
           </div>

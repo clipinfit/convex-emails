@@ -1,6 +1,6 @@
-# Release 0.0.1
+# Release 0.0.2
 
-The initial version is 0.0.1. No prerelease label is used. Publication, deployment, and Convex directory submission are separate actions.
+This procedure covers version 0.0.2. No prerelease label is used. Publication, deployment, and Convex directory submission are separate actions.
 
 ## Verify the source
 
@@ -9,11 +9,11 @@ The initial version is 0.0.1. No prerelease label is used. Publication, deployme
 3. Run `bun run lint`, `bun run build`, `bun run typecheck`, and `bun run test`.
 4. Run `bun run pack:check` to test the tarball in a fresh consumer.
 5. Inspect `npm pack --dry-run` from `packages/convex-emails`.
-6. Confirm package version 0.0.1, public exports, license, and repository links.
+6. Confirm package version 0.0.2, public exports, license, and repository links.
 
 ## Publish only when authorized
 
-Authenticate an npm publisher with access to the `@clipin` scope. Publish from `packages/convex-emails` with `npm publish --access public`. Tag the reviewed commit as `v0.0.1` after publication. Update the changelog and publication status in the docs.
+Authenticate an npm publisher with access to the `@clipin` scope. Publish from `packages/convex-emails` with `npm publish --access public`. Tag the reviewed commit as `v0.0.2` after publication. Update the changelog and publication status in the docs.
 
 No workflow in this repository publishes automatically. Publication requires maintainer approval.
 

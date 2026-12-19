@@ -12,7 +12,7 @@ The component stores two independent flags per normalized email address:
 
 A permanent bounce or complaint sets both flags. An unsubscribe event sets `marketingUnsubscribed`. A subscribed event never clears either flag automatically.
 
-Version 0.0.1 sends transactional messages. A marketing opt-out alone does not suppress transactional sends. The package does not provide a campaign API. If your application builds marketing delivery on top, check consent and marketing restrictions before enqueue and again before delivery in your own workflow.
+Version 0.0.2 sends transactional messages. A marketing opt-out alone does not suppress transactional sends. The package does not provide a campaign API. If your application builds marketing delivery on top, check consent and marketing restrictions before enqueue and again before delivery in your own workflow.
 
 ## Import existing restrictions
 
@@ -30,7 +30,7 @@ await email.setRestriction(ctx, {
 
 This example describes a known marketing opt-out with no hard block. It is not a generic merge function. The method replaces both flags.
 
-Neither built-in adapter sends `subscribed: true`, updates contacts, or imports a list. Local restrictions do not automatically synchronize provider contact records. Keep provider-side suppression active too.
+No built-in adapter sends `subscribed: true`, updates contacts, or imports a list. Local restrictions do not automatically synchronize provider contact records. Keep provider-side suppression active too.
 
 ## Clear a restriction
 

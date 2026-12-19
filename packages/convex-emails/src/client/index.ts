@@ -12,7 +12,6 @@ import type { ComponentApi } from "../component/_generated/component.js";
 
 import {
   type Adapter,
-  type EmailEvent,
   type Message,
   type Outcome,
   validateMessage,
@@ -176,7 +175,7 @@ export class Emails {
     } finally {
       reader.releaseLock();
     }
-    let events: EmailEvent[];
+    let events: Awaited<ReturnType<Adapter["verifyWebhook"]>>;
     try {
       events = await this.options.adapter.verifyWebhook(raw, request.headers);
     } catch (error) {
@@ -184,21 +183,34 @@ export class Emails {
         status: error instanceof WebhookError ? error.status : 400,
       });
     }
-    const bytes = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(raw),
-    );
-    const hash = Array.from(new Uint8Array(bytes), (value) =>
-      value.toString(16).padStart(2, "0"),
-    ).join("");
-    for (const [index, event] of events.entries()) {
+    let bodyHash: string | undefined;
+    for (const [index, { deduplicationKey, ...event }] of events.entries()) {
+      // Some providers sign a unique token instead of the full request body.
+      let hash: string;
+      if (deduplicationKey === undefined) {
+        bodyHash ??= await webhookHash(raw);
+        hash = bodyHash;
+      } else {
+        hash = await webhookHash(deduplicationKey);
+      }
       await ctx.runMutation(this.component.lib.event, {
         ...event,
         key: `${hash}:${index}`,
         route: this.options.adapter.route,
       });
     }
-    return new Response(null, { status: 204 });
+    return new Response(null, {
+      status: this.options.adapter.webhookSuccessStatus ?? 204,
+    });
   }
+}
+async function webhookHash(value: string) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(new Uint8Array(bytes), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 const workerValidator = v.object({ id: v.string() });

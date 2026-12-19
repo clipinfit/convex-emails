@@ -51,11 +51,11 @@ export const example = internalMutation({
 
 Run `npx convex dev` to generate the component API and install the functions. Then run `npx convex run emails:example`. The mutation returns a local record ID. The scheduled worker changes that record from `queued` to `test`.
 
-This setup does not call Resend. The same setup works with `plunk({ route: "plunk-primary" })` from the Plunk adapter export.
+This setup does not call Resend. You can also use the [Plunk, Postmark, or Mailgun adapters](/docs/adapters).
 
 ## Enable a controlled live send
 
-Configure `RESEND_API_KEY` or `PLUNK_API_KEY` in the host deployment environment. Use a verified sender and an approved recipient. Set `testMode: false` in the `Emails` constructor. Use a new business key for the live message.
+Configure the [credentials for your adapter](/docs/adapters) in the host deployment environment. Use a verified sender and an approved recipient. Set `testMode: false` in the `Emails` constructor. Use a new business key for the live message.
 
 Keep the worker in a normal Convex file. It does not require a `"use node"` directive. Mount each provider's [webhook route](/docs/webhooks) before relying on delivery state.
 

@@ -10,6 +10,8 @@ description: Client options, message fields, and trusted component operations.
 | `@clipin/convex-emails` | `Emails`, `workerArgs`, `EmailOptions`, `Adapter`, `AdapterOptions`, `Message`, `Outcome`, `EmailEvent`, `WebhookError` |
 | `@clipin/convex-emails/plunk` | `plunk`, `parsePlunkEvent` |
 | `@clipin/convex-emails/resend` | `resend`, `parseResendEvent` |
+| `@clipin/convex-emails/postmark` | `postmark`, `parsePostmarkEvent` |
+| `@clipin/convex-emails/mailgun` | `mailgun`, `parseMailgunEvent`, `MailgunOptions` |
 | `@clipin/convex-emails/convex.config.js` | Component definition |
 | `@clipin/convex-emails/test` | `register`, default schema and module helper |
 
@@ -24,7 +26,7 @@ description: Client options, message fields, and trusted component operations.
 | `intervalMs` | `1000` | Minimum interval between claims per route, at least 100 ms |
 | `maxAttempts` | `5` | Maximum claimed send attempts, integer from 1 through 20 |
 
-Both built-in adapters accept `route` and optional `apiKey`, `webhookSecret`, and `apiBaseUrl`. Credentials fall back to the corresponding host environment variables. A custom API URL must use HTTPS without credentials, query parameters, or a fragment.
+All built-in adapters accept `route` and optional `apiKey`, `webhookSecret`, and `apiBaseUrl`. Mailgun also requires a sending domain through `domain` or `MAILGUN_DOMAIN`. Credentials fall back to the corresponding host environment variables. A custom API URL must use HTTPS without credentials, query parameters, or a fragment.
 
 ## sendEmail
 
@@ -37,7 +39,7 @@ Both built-in adapters accept `route` and optional `apiKey`, `webhookSecret`, an
 | `from`, `to` | One plain address each, at most 254 characters |
 | `subject` | Nonempty, at most 998 characters, no CR or LF |
 | `html` | Nonempty, at most 500,000 UTF-8 bytes |
-| `text` | Optional, at most 500,000 UTF-8 bytes; Resend only |
+| `text` | Optional, at most 500,000 UTF-8 bytes; Resend, Postmark, and Mailgun |
 | `replyTo` | Optional plain address |
 | `headers` | Optional string map with valid header names and values |
 | `scheduledAt` | Optional future Unix timestamp in milliseconds |

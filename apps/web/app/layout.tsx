@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s · convex-emails",
   },
   description:
-    "Persistent email delivery for Convex. Plunk and Resend adapters, automatic scheduling, provider-aware retries, and recipient restrictions.",
+    "Persistent email delivery for Convex. Plunk, Resend, Postmark, and Mailgun adapters, automatic scheduling, provider-aware retries, and recipient restrictions.",
 };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
