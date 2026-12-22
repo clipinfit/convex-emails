@@ -71,3 +71,24 @@ The default is offline. One recipient is supported per job. This package does no
 - [Source and local setup](https://github.com/clipinfit/convex-emails)
 - [Website](https://convex-emails.vercel.app)
 - [Documentation](https://convex-emails.vercel.app/docs)
+
+## Invitation email storage
+
+`sendEmail()` stores the complete message for delivery and retries. Invitation
+URLs in HTML or text remain readable in the queue. The component does not add
+application-level encryption. This follows the storage model of the official
+[Convex Resend component](https://github.com/convex/resend).
+
+Use this path when the host permits a trusted delivery queue to retain token-bearing
+messages. Keep invitation records hash-only. Keep tokens out of logs and unrelated
+business records. Create the invitation inside the host delivery action instead
+of passing its token through application scheduled arguments.
+
+`getStatus()` returns the full stored record, including content. Authenticate and
+authorize host queries, then return only the fields the caller needs.
+Queue acceptance does not confirm inbox delivery. Track invitation IDs and email
+IDs separately, and reconcile uncertain delivery before an explicit resend.
+
+Configure cleanup. Token expiry and invitation pruning do not delete email
+content. Queued, processing, and uncertain emails need separate review because
+normal cleanup preserves them. See the [operations guide](https://convex-emails.vercel.app/docs/operations).
